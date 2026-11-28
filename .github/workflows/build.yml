@@ -1,0 +1,61 @@
+name: Build and release
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Install Velopack
+        run: dotnet tool install --global vpk --version 1.2.161
+      - name: Build application
+        run: python -m PyInstaller --noconfirm --clean --windowed --name Hello main.py
+      - name: Package application
+        shell: pwsh
+        run: |
+          $version = "0.0.0"
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            if ($env:GITHUB_REF_NAME -cnotmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
+              throw "Release tags must be in the form v1.2.3"
+            }
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          }
+          vpk pack --packId HelloApp --packVersion $version --packDir dist/Hello --mainExe Hello.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hello-Windows
+          path: Releases/*
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hello-Windows
+          path: Releases
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: pwsh
+        run: gh release create "$env:GITHUB_REF_NAME" Releases/* --verify-tag --title "$env:GITHUB_REF_NAME" --generate-notes
