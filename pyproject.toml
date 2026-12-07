@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "myApp"
+dynamic = ["version"]
+description = "My App"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = [
+    "pyside6>=6.12",
+    "velopack==1.2.161",   # pinned exactly: the vpk tool in CI must use the same version
+]
+
+[tool.hatch.version]
+path = "src/myApp/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/myApp"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

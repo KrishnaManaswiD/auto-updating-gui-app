@@ -1,0 +1,26 @@
+[workspace]
+authors = ["KrishnaManaswiD <dkrishnamanaswi@gmail.com>"]
+channels = ['conda-forge']
+name = "auto-updating-gui-app"
+platforms = [
+    { name = "windows-x64", subdir = "win-64" },
+    { name = "osx-arm64-14", subdir = "osx-arm64", macos = "14.0" },
+    { name = "osx-64-14", subdir = "osx-64", macos = "14.0" },
+    { name = "linux-64-glibc234", subdir = "linux-64", glibc = "2.34" },
+]
+
+[dependencies]
+python = "3.14.*"
+
+[pypi-dependencies]
+myapp = { path = ".", editable = true }   # installs your app and its dependencies
+pyinstaller = ">=6.22"                    # builds the app
+pytest = "*"                              # runs tests
+pytest-qt = "*"                           # GUI test helpers
+ruff = "*"                                # checks and formats code
+
+[tasks]
+start = "python -m myapp"
+test = "pytest"
+lint = "ruff check ."
+format = "ruff format ."
