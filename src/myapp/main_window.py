@@ -10,7 +10,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{APP_NAME} {__version__}")
         self.resize(640, 400)
 
-        label = QLabel(f"Hello from {APP_NAME} v{__version__}")
+        label = QLabel(f"Hello from {APP_NAME} v{__version__} - now with updates!")
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setCentralWidget(label)
 
