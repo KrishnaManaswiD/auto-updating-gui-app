@@ -1,0 +1,146 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]            # runs when you push a tag like v0.1.0
+
+permissions:
+  contents: write           # needed to create the GitHub Release
+
+env:
+  PACK_ID: KrishnaManaswiD.AutoUpdatingGuiApp   # never change this after the first release
+  PACK_TITLE: Auto Updating GUI App
+  PACK_AUTHORS: KrishnaManaswiD
+  VPK_VERSION: 1.2.161      # must match the velopack version in pyproject.toml
+  DOTNET_ROLL_FORWARD: Major
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: true       # if one OS fails, stop and publish nothing
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            pack_dir: dist/AutoUpdatingGuiApp
+            main_exe: AutoUpdatingGuiApp.exe
+          - name: macOS
+            os: macos-latest
+            pack_dir: dist/AutoUpdatingGuiApp.app
+            main_exe: AutoUpdatingGuiApp
+          - name: Linux
+            os: ubuntu-22.04
+            pack_dir: dist/AutoUpdatingGuiApp
+            main_exe: AutoUpdatingGuiApp
+    defaults:
+      run:
+        shell: bash         # same commands on every OS (Windows uses Git Bash)
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Pixi and the project environment
+        uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          pixi-version: v0.86.0
+          cache: true
+
+      - name: Install Qt system libraries (Linux only)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 \
+            libxcb-icccm4 libxcb-keysyms1 libxcb-shape0
+
+      - name: Check the tag matches the app version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          APP_VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/myapp/__init__.py | tr -d '\r')"
+          echo "Tag version: $TAG_VERSION"
+          echo "App version: $APP_VERSION"
+          if [ "$TAG_VERSION" != "$APP_VERSION" ]; then
+            echo "::error::Tag v$TAG_VERSION does not match __version__ = $APP_VERSION in src/myapp/__init__.py"
+            exit 1
+          fi
+          echo "VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build the app
+        run: pixi run build
+
+      - name: Install .NET (needed by Velopack's vpk tool)
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version "$VPK_VERSION"
+
+      - name: Download the previous release (for small delta updates)
+        run: |
+          vpk download github \
+            --repoUrl "https://github.com/${{ github.repository }}" \
+            --token "${{ secrets.GITHUB_TOKEN }}" \
+            || echo "No previous release found; this must be the first one."
+
+      - name: Package with Velopack
+        run: |
+          vpk pack \
+            --packId "$PACK_ID" \
+            --packVersion "$VERSION" \
+            --packDir "${{ matrix.pack_dir }}" \
+            --mainExe "${{ matrix.main_exe }}" \
+            --packTitle "$PACK_TITLE" \
+            --packAuthors "$PACK_AUTHORS"
+
+      - name: Keep the packaged release for the publish step
+        uses: actions/upload-artifact@v7
+        with:
+          name: releases-${{ matrix.name }}
+          path: Releases/
+          retention-days: 3
+
+  publish:
+    name: Publish ${{ matrix.name }}
+    needs: build            # only runs if all three builds succeeded
+    runs-on: ${{ matrix.os }}
+    strategy:
+      max-parallel: 1       # one at a time, so they add to the same release safely
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+          - name: macOS
+            os: macos-latest
+          - name: Linux
+            os: ubuntu-22.04
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Get the packaged release
+        uses: actions/download-artifact@v8
+        with:
+          name: releases-${{ matrix.name }}
+          path: Releases/
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version "$VPK_VERSION"
+
+      - name: Upload to GitHub Releases
+        run: |
+          vpk upload github \
+            --repoUrl "https://github.com/${{ github.repository }}" \
+            --token "${{ secrets.GITHUB_TOKEN }}" \
+            --tag "$GITHUB_REF_NAME" \
+            --releaseName "$PACK_TITLE ${GITHUB_REF_NAME#v}" \
+            --merge \
+            --publish
