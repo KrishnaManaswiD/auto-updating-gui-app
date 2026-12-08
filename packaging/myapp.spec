@@ -7,8 +7,8 @@ from pathlib import Path
 ROOT = Path(SPECPATH).parent            # SPECPATH = the folder this file is in (packaging/)
 SRC = ROOT / "src" / "myapp"
 
-APP_NAME = "MyApp"                      # program file name; no spaces
-BUNDLE_ID = "io.github.your-name.myapp" # macOS app ID; never change it after the first release
+APP_NAME = "AutoUpdatingGuiApp"         # program file name; no spaces
+BUNDLE_ID = "io.github.krishnamanaswid.autoupdatingguiapp" # macOS app ID; never change it after the first release
 
 # Read the version from src/myapp/__init__.py, so it's set in only one place.
 VERSION = re.search(
