@@ -71,7 +71,7 @@ jobs:
         run: pixi run build
 
       - name: Install .NET (needed by Velopack's vpk tool)
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
@@ -128,7 +128,7 @@ jobs:
           path: Releases/
 
       - name: Install .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
